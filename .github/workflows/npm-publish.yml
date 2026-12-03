@@ -4,13 +4,14 @@ on:
   push:
     branches:
       - npm-publish
+  workflow_dispatch:
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # 必须：用于 npm provenance (来源验证) 以显示可信与 Actions 信息
+      id-token: write # 必须：用于 npm OIDC (Trusted Publishing) 与 provenance 来源验证
     steps:
       - name: 检出仓库代码 (Checkout repository)
         uses: actions/checkout@v4
@@ -29,8 +30,9 @@ jobs:
       - name: 配置 Node.js 环境 (Setup Node.js)
         uses: actions/setup-node@v4
         with:
-          node-version: '25.5.0'
-          registry-url: 'https://registry.npmjs.org'
+          # OIDC (Trusted Publishing) 要求 npm >= 11.5.1（.node-version 为 v25.5.0），
+          # 且不设置 registry-url 以避免写入 _authToken=${NODE_AUTH_TOKEN} 干扰 OIDC 认证
+          node-version-file: '.node-version'
 
       - name: 修改 package.json
         run: |
@@ -54,7 +56,5 @@ jobs:
         run: rm -f binding.gyp
 
       - name: 发布到 npm (Publish to npm)
-        # --provenance 参数将向 npm 提交签名，验证其通过 GitHub Actions 构建
+        # 通过 GitHub Actions OIDC (Trusted Publishing) 无 Token 发布并附带 provenance 来源验证
         run: npm publish --provenance --access public --tag latest
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
